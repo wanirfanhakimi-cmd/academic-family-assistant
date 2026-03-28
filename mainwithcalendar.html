@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CompSoc Academic Families</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { background-color: #0e1621; color: white; font-family: 'IBM Plex Sans', sans-serif; }
+        .tg-sidebar { background-color: #17212b; border-right: 1px solid #0e1621; }
+        .tg-chat-bg { background-color: #0e1621; }
+        .tg-message { background-color: #182533; border-radius: 12px; border-bottom-left-radius: 4px; transition: all 0.3s; }
+        .tg-active-item { background-color: #2b5278; }
+        .hidden { display: none !important; }
+        .highlight-msg { background-color: #2b5278 !important; }
+
+        /* CALENDAR STYLES */
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .cal-day {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 6px 4px 4px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+            position: relative;
+            min-height: 68px;
+        }
+        .cal-day:hover { background: #24313d; }
+        .cal-day.today .day-num {
+            background: #3b82f6;
+            color: white;
+            border-radius: 50%;
+            width: 26px; height: 26px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .cal-day.other-month { opacity: 0.3; }
+        .cal-day.selected { background: #2b5278; }
+        .day-num { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; line-height: 1; margin-bottom: 3px; }
+        .event-dot-container { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
+        .event-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+        .event-chip {
+            font-size: 9px;
+            padding: 1px 4px;
+            border-radius: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            margin-top: 2px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        /* MODAL */
+        .modal-backdrop {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 100;
+            animation: fadeIn 0.15s ease;
+        }
+        .modal-card {
+            background: #17212b;
+            border: 1px solid #2b5278;
+            border-radius: 16px;
+            padding: 28px;
+            width: 400px;
+            max-width: 95vw;
+            animation: slideUp 0.2s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+
+        .modal-input {
+            width: 100%;
+            background: #0e1621;
+            border: 1px solid #2b5278;
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: white;
+            font-size: 14px;
+            font-family: 'IBM Plex Sans', sans-serif;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .modal-input:focus { border-color: #3b82f6; }
+        .modal-input option { background: #17212b; }
+
+        /* EVENT LIST */
+        .event-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid #24313d;
+        }
+        .event-item:last-child { border-bottom: none; }
+        .event-time-col {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: #64748b;
+            min-width: 38px;
+            text-align: right;
+            padding-top: 2px;
+        }
+        .event-color-bar { width: 3px; border-radius: 2px; min-height: 36px; flex-shrink: 0; }
+        .event-title-text { font-weight: 600; font-size: 14px; }
+        .event-meta-text { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+        /* UPCOMING PANEL */
+        .upcoming-badge {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        /* Nav active */
+        .nav-btn.active { color: #3b82f6 !important; }
+
+        /* Color picker */
+        .color-swatch { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: border-color 0.15s, transform 0.15s; }
+        .color-swatch.selected, .color-swatch:hover { border-color: white; transform: scale(1.15); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2b5278; border-radius: 10px; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR -->
+    <div class="w-80 tg-sidebar flex flex-col flex-shrink-0">
+        <div class="p-4 flex items-center gap-3 border-b border-[#0e1621]">
+            <i class="fas fa-bars text-gray-400 cursor-pointer"></i>
+            <h1 class="font-bold text-lg">CompSoc Hub</h1>
+        </div>
+        <div class="flex-1 overflow-y-auto">
+            <div class="p-4 text-xs font-bold text-blue-400 uppercase tracking-wider">Academic Families & SIGs</div>
+
+            <div onclick="switchGroup('CompSoc General', this)" class="group-item p-4 cursor-pointer hover:bg-[#202b36] tg-active-item flex items-center gap-3">
+                <div class="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center font-bold flex-shrink-0">CS</div>
+                <div><div class="font-bold">CompSoc General</div><div class="text-xs text-gray-400">Main Hub</div></div>
+            </div>
+
+            <div onclick="switchGroup('AI & Robotics SIG', this)" class="group-item p-4 cursor-pointer hover:bg-[#202b36] flex items-center gap-3">
+                <div class="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center font-bold flex-shrink-0">AI</div>
+                <div><div class="font-bold">AI & Robotics SIG</div><div class="text-xs text-gray-400">Sub-group</div></div>
+            </div>
+
+            <div onclick="switchGroup('The Turing Family', this)" class="group-item p-4 cursor-pointer hover:bg-[#202b36] flex items-center gap-3">
+                <div class="w-12 h-12 bg-purple-600 rounded-full flex items-center justify-center font-bold flex-shrink-0">TF</div>
+                <div><div class="font-bold">The Turing Family</div><div class="text-xs text-gray-400">Sub-group</div></div>
+            </div>
+
+            <!-- UPCOMING EVENTS in sidebar -->
+            <div class="p-4 mt-2 border-t border-[#0e1621]">
+                <div class="text-xs font-bold text-blue-400 uppercase tracking-wider mb-3">Upcoming Events</div>
+                <div id="sidebar-upcoming" class="space-y-2">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN INTERFACE -->
+    <div class="flex-1 flex flex-col min-w-0">
+        <!-- HEADER -->
+        <div class="h-16 bg-[#17212b] border-b border-[#0e1621] flex items-center justify-between px-6 flex-shrink-0">
+            <div>
+                <h2 id="current-group-name" class="font-bold text-lg text-white">CompSoc General</h2>
+                <p class="text-xs text-blue-400">42 members • 12 active</p>
+            </div>
+            <div class="flex gap-6 text-gray-400 items-center">
+                <button onclick="showTab('chat')" id="btn-chat" class="nav-btn active hover:text-white transition" title="Chat"><i class="fas fa-comments text-xl"></i></button>
+                <button onclick="showTab('assets')" id="btn-assets" class="nav-btn hover:text-white transition" title="Files & Polls"><i class="fas fa-paperclip text-xl"></i></button>
+                <button onclick="showTab('calendar')" id="btn-calendar" class="nav-btn hover:text-white transition" title="Calendar"><i class="fas fa-calendar-alt text-xl"></i></button>
+                <i class="fas fa-search text-xl cursor-pointer hover:text-white transition"></i>
+            </div>
+        </div>
+
+        <!-- CHAT VIEW -->
+        <div id="chat-view" class="flex-1 overflow-y-auto p-6 tg-chat-bg flex flex-col gap-4">
+            <div class="tg-message p-3 max-w-md self-start shadow-md" id="msg-text-1">
+                <p class="text-blue-400 text-xs font-bold mb-1">Dr. Aris (Coordinator)</p>
+                <p class="text-sm">Welcome to the new Academic Families portal! You can find all shared files in the paperclip tab above.</p>
+                <span class="text-[10px] text-gray-400 float-right mt-1">12:00 PM</span>
+            </div>
+
+            <div class="tg-message p-4 max-w-xs self-start shadow-md" id="msg-poll-1">
+                <p class="text-green-400 text-xs font-bold mb-2 uppercase tracking-tighter">Active Poll</p>
+                <p class="font-semibold text-sm mb-3">Which day works best for the SIG workshop?</p>
+                <div class="space-y-2">
+                    <button class="w-full text-left p-2 bg-[#24313d] rounded text-sm hover:bg-[#2b5278]">Tuesday (30%)</button>
+                    <button class="w-full text-left p-2 bg-[#24313d] rounded text-sm hover:bg-[#2b5278]">Thursday (70%)</button>
+                </div>
+            </div>
+
+            <div class="tg-message p-3 max-w-md self-start shadow-md" id="msg-file-1">
+                <p class="text-blue-400 text-xs font-bold mb-1">Sarah (Senior Family Member)</p>
+                <div class="flex items-center gap-3 bg-[#24313d] p-3 rounded-lg border border-gray-700">
+                    <div class="w-10 h-10 bg-blue-500 rounded flex items-center justify-center text-white"><i class="fas fa-file-pdf"></i></div>
+                    <div><p class="text-sm font-medium">Family_Mentoring_Guide.pdf</p><p class="text-xs text-gray-400">2.4 MB</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ASSETS TAB -->
+        <div id="assets-view" class="flex-1 overflow-y-auto p-8 bg-[#17212b] hidden">
+            <div class="max-w-4xl mx-auto">
+                <h3 class="text-2xl font-bold mb-2">Vault</h3>
+                <p class="text-gray-400 mb-8">All shared files and active polls for this group.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-[#24313d] p-5 rounded-xl border border-gray-700 hover:border-blue-500 transition">
+                        <div class="flex justify-between items-start mb-4">
+                            <i class="fas fa-file-pdf text-red-400 text-3xl"></i>
+                            <span class="text-[10px] bg-gray-800 text-gray-300 px-2 py-1 rounded font-bold uppercase">PDF File</span>
+                        </div>
+                        <p class="font-bold text-base mb-1">Family_Mentoring_Guide.pdf</p>
+                        <p class="text-xs text-gray-400 mb-6">Shared by Sarah • March 28</p>
+                        <button onclick="goToMessage('msg-file-1')" class="w-full py-2 bg-[#17212b] rounded-lg text-xs font-bold text-blue-400 hover:bg-blue-500 hover:text-white transition">VIEW IN CHAT</button>
+                    </div>
+                    <div class="bg-[#24313d] p-5 rounded-xl border border-gray-700 hover:border-blue-500 transition">
+                        <div class="flex justify-between items-start mb-4">
+                            <i class="fas fa-poll text-green-400 text-3xl"></i>
+                            <span class="text-[10px] bg-gray-800 text-gray-300 px-2 py-1 rounded font-bold uppercase">Active Poll</span>
+                        </div>
+                        <p class="font-bold text-base mb-1">Workshop Day Selection</p>
+                        <p class="text-xs text-gray-400 mb-6">14 votes recorded</p>
+                        <button onclick="goToMessage('msg-poll-1')" class="w-full py-2 bg-[#17212b] rounded-lg text-xs font-bold text-blue-400 hover:bg-blue-500 hover:text-white transition">GO TO POLL</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== CALENDAR VIEW ====== -->
+        <div id="calendar-view" class="flex-1 overflow-y-auto bg-[#0e1621] hidden">
+            <div class="flex h-full">
+
+                <!-- Calendar Main -->
+                <div class="flex-1 p-6 overflow-y-auto">
+
+                    <!-- Calendar Header -->
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center gap-4">
+                            <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-lg bg-[#17212b] hover:bg-[#24313d] flex items-center justify-center transition">
+                                <i class="fas fa-chevron-left text-gray-400 text-sm"></i>
+                            </button>
+                            <h2 id="cal-month-label" class="text-xl font-bold min-w-[180px] text-center" style="font-family:'IBM Plex Mono',monospace"></h2>
+                            <button onclick="changeMonth(1)" class="w-9 h-9 rounded-lg bg-[#17212b] hover:bg-[#24313d] flex items-center justify-center transition">
+                                <i class="fas fa-chevron-right text-gray-400 text-sm"></i>
+                            </button>
+                            <button onclick="goToToday()" class="px-3 py-1.5 text-xs font-bold bg-[#17212b] hover:bg-[#24313d] text-blue-400 rounded-lg transition border border-[#2b5278]">TODAY</button>
+                        </div>
+                        <button onclick="openNewEventModal()" class="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-lg transition">
+                            <i class="fas fa-plus"></i> New Event
+                        </button>
+                    </div>
+
+                    <!-- Day Labels -->
+                    <div class="cal-grid mb-2 px-0">
+                        <div class="text-center text-[11px] font-bold text-gray-500 uppercase tracking-widest py-1">Sun</div>
+                        <div class="text-center text-[11px] font-bold text-gray-500 uppercase tracking-widest py-1">Mon</div>
+                        <div class="text-center text-[11px] font-bold text-gray-500 uppercase tracking-widest py-1">Tue</div>
+                        <div class="text-center text-[11px] font-bold text-gray-500 uppercase tracking-widest py-1">Wed</div>
+                        <div class="text-center text-[11px] font-bold text-gray-500 uppercase tracking-widest py-1">Thu</div>
+                        <div class="text-center text-[11px] font-bold text-gray-500 uppercase tracking-widest py-1">Fri</div>
+                        <div class="text-center text-[11px] font-bold text-gray-500 uppercase tracking-widest py-1">Sat</div>
+                    </div>
+
+                    <!-- Calendar Grid -->
+                    <div id="cal-grid" class="cal-grid"></div>
+                </div>
+
+                <!-- Right Panel: Selected Day Events -->
+                <div class="w-72 bg-[#17212b] border-l border-[#0e1621] flex flex-col flex-shrink-0">
+                    <div class="p-5 border-b border-[#0e1621]">
+                        <p id="selected-day-label" class="text-xs font-bold text-blue-400 uppercase tracking-wider mb-0.5" style="font-family:'IBM Plex Mono',monospace"></p>
+                        <p id="selected-day-count" class="text-xs text-gray-500"></p>
+                    </div>
+                    <div id="day-events-list" class="flex-1 overflow-y-auto p-5">
+                        <!-- populated by JS -->
+                    </div>
+                    <div class="p-4 border-t border-[#0e1621]">
+                        <button onclick="openNewEventModal(selectedDateStr)" class="w-full py-2 bg-[#24313d] hover:bg-[#2b5278] text-blue-400 text-xs font-bold rounded-lg transition border border-[#2b5278]">
+                            <i class="fas fa-plus mr-1"></i> ADD EVENT THIS DAY
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- INPUT BAR (hidden on calendar) -->
+        <div id="input-bar" class="p-4 bg-[#17212b] flex items-center gap-4 flex-shrink-0">
+            <i class="fas fa-paperclip text-gray-400 text-xl cursor-pointer hover:text-white transition"></i>
+            <input type="text" placeholder="Write a message..." class="flex-1 bg-[#24313d] border-none rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 text-white placeholder-gray-500">
+            <i class="fas fa-paper-plane text-blue-400 text-xl cursor-pointer hover:text-blue-300 transition"></i>
+        </div>
+    </div>
+
+    <!-- ====== NEW EVENT MODAL ====== -->
+    <div id="event-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-lg font-bold">New Event</h3>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#24313d] hover:bg-[#2b5278] flex items-center justify-center transition">
+                    <i class="fas fa-times text-gray-400 text-sm"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Event Title</label>
+                    <input id="ev-title" class="modal-input" type="text" placeholder="e.g. SIG Workshop, Mentoring Session…">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Date</label>
+                        <input id="ev-date" class="modal-input" type="date">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Time</label>
+                        <input id="ev-time" class="modal-input" type="time" value="18:00">
+                    </div>
+                </div>
+
+                <div id="groups">
+                    <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Group</label>
+                    <select id="ev-group" class="modal-input">
+                        <option value="CompSoc General">CompSoc General</option>
+                        <option value="AI & Robotics SIG">AI & Robotics SIG</option>
+                        <option value="The Turing Family">The Turing Family</option>
+                    </select>
+                </div>
+				
+				<script type="text/javascript" src="fakedatabase.json">
+				var fakeDatabase = JSON.parse(fakedatabase)
+				alert(fakeDatabase[0].messageContent)
+				</script>
+
+                <div>
+                    <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Location</label>
+                    <input id="ev-location" class="modal-input" type="text" placeholder="e.g. Room G.04, Online (Zoom)…">
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Description</label>
+                    <textarea id="ev-desc" class="modal-input" rows="2" placeholder="Optional details…" style="resize:none"></textarea>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Colour</label>
+                    <div class="flex gap-2">
+                        <div class="color-swatch selected" data-color="#3b82f6" style="background:#3b82f6" onclick="selectColor(this)"></div>
+                        <div class="color-swatch" data-color="#22c55e" style="background:#22c55e" onclick="selectColor(this)"></div>
+                        <div class="color-swatch" data-color="#a855f7" style="background:#a855f7" onclick="selectColor(this)"></div>
+                        <div class="color-swatch" data-color="#f59e0b" style="background:#f59e0b" onclick="selectColor(this)"></div>
+                        <div class="color-swatch" data-color="#ef4444" style="background:#ef4444" onclick="selectColor(this)"></div>
+                        <div class="color-swatch" data-color="#06b6d4" style="background:#06b6d4" onclick="selectColor(this)"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeModal()" class="flex-1 py-2.5 bg-[#24313d] hover:bg-[#2b5278] text-gray-300 text-sm font-bold rounded-lg transition">Cancel</button>
+                <button onclick="saveEvent()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-lg transition">Save Event</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== EVENT DETAIL MODAL ====== -->
+    <div id="detail-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="flex items-start justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div id="detail-color-dot" class="w-4 h-4 rounded-full flex-shrink-0 mt-0.5"></div>
+                    <h3 id="detail-title" class="text-lg font-bold leading-tight"></h3>
+                </div>
+                <button onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-[#24313d] hover:bg-[#2b5278] flex items-center justify-center transition ml-3">
+                    <i class="fas fa-times text-gray-400 text-sm"></i>
+                </button>
+            </div>
+            <div class="space-y-3 mb-6">
+                <div class="flex items-center gap-3 text-sm text-gray-300">
+                    <i class="fas fa-calendar text-blue-400 w-4 text-center"></i>
+                    <span id="detail-date"></span>
+                </div>
+                <div class="flex items-center gap-3 text-sm text-gray-300">
+                    <i class="fas fa-clock text-blue-400 w-4 text-center"></i>
+                    <span id="detail-time"></span>
+                </div>
+                <div id="detail-location-row" class="flex items-center gap-3 text-sm text-gray-300 hidden">
+                    <i class="fas fa-map-marker-alt text-blue-400 w-4 text-center"></i>
+                    <span id="detail-location"></span>
+                </div>
+                <div class="flex items-center gap-3 text-sm text-gray-300">
+                    <i class="fas fa-users text-blue-400 w-4 text-center"></i>
+                    <span id="detail-group"></span>
+                </div>
+                <div id="detail-desc-row" class="flex items-start gap-3 text-sm text-gray-300 hidden">
+                    <i class="fas fa-align-left text-blue-400 w-4 text-center mt-0.5"></i>
+                    <span id="detail-desc"></span>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="deleteEvent()" class="flex-1 py-2.5 bg-red-900/40 hover:bg-red-800/60 text-red-400 text-sm font-bold rounded-lg transition border border-red-900/50">
+                    <i class="fas fa-trash mr-1"></i> Delete
+                </button>
+                <button onclick="closeDetailModal()" class="flex-1 py-2.5 bg-[#24313d] hover:bg-[#2b5278] text-gray-300 text-sm font-bold rounded-lg transition">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ─── STATE ───────────────────────────────────────────────
+        const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+        const today = new Date();
+        let viewYear = today.getFullYear();
+        let viewMonth = today.getMonth();
+        let selectedDate = new Date(today);
+        let selectedDateStr = formatDateStr(selectedDate);
+        let selectedColor = '#3b82f6';
+        let viewingEventId = null;
+
+        // Seed events
+        let events = [
+            { id: uid(), title: 'Welcome Social', date: formatDateStr(new Date(today.getFullYear(), today.getMonth(), today.getDate())), time: '18:00', group: 'CompSoc General', location: 'Union Bar', desc: 'Kick-off social for all families!', color: '#3b82f6' },
+            { id: uid(), title: 'AI SIG Meetup', date: formatDateStr(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3)), time: '17:00', group: 'AI & Robotics SIG', location: 'Room G.04', desc: 'Monthly SIG meetup - bring project ideas.', color: '#22c55e' },
+            { id: uid(), title: 'Turing Family Dinner', date: formatDateStr(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7)), time: '19:30', group: 'The Turing Family', location: 'Refectory', desc: '', color: '#a855f7' },
+            { id: uid(), title: 'CV Workshop', date: formatDateStr(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 5)), time: '14:00', group: 'CompSoc General', location: 'Online (Zoom)', desc: 'Careers team session on writing a great CV.', color: '#f59e0b' },
+        ];
+
+        // ─── UTILITIES ───────────────────────────────────────────
+        function uid() { return Math.random().toString(36).slice(2, 10); }
+
+        function formatDateStr(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth()+1).padStart(2,'0');
+            const day = String(d.getDate()).padStart(2,'0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function parseDateStr(s) {
+            const [y,m,d] = s.split('-').map(Number);
+            return new Date(y, m-1, d);
+        }
+
+        function formatDisplayDate(s) {
+            const d = parseDateStr(s);
+            return d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+        }
+
+        function formatTime(t) {
+            if (!t) return '';
+            const [h, m] = t.split(':').map(Number);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${ampm}`;
+        }
+
+        function eventsOnDate(dateStr) {
+            return events.filter(e => e.date === dateStr).sort((a,b) => (a.time||'').localeCompare(b.time||''));
+        }
+
+        function upcomingEvents(n=5) {
+            const todayStr = formatDateStr(today);
+            return events
+                .filter(e => e.date >= todayStr)
+                .sort((a,b) => a.date.localeCompare(b.date) || (a.time||'').localeCompare(b.time||''))
+                .slice(0, n);
+        }
+
+        // ─── TABS ─────────────────────────────────────────────────
+        function showTab(tab) {
+            const tabs = ['chat-view','assets-view','calendar-view'];
+            const btns = { 'chat-view':'btn-chat', 'assets-view':'btn-assets', 'calendar-view':'btn-calendar' };
+            const inputBar = document.getElementById('input-bar');
+
+            tabs.forEach(t => {
+                document.getElementById(t).classList.add('hidden');
+                const btnId = btns[t];
+                if (btnId) document.getElementById(btnId).classList.remove('active');
+            });
+
+            document.getElementById(tab+'-view').classList.remove('hidden');
+            const activeBtnId = btns[tab+'-view'];
+            if (activeBtnId) document.getElementById(activeBtnId).classList.add('active');
+
+            inputBar.style.display = (tab === 'calendar') ? 'none' : 'flex';
+
+            if (tab === 'calendar') renderCalendar();
+        }
+
+        // ─── CALENDAR RENDER ─────────────────────────────────────
+        function renderCalendar() {
+            document.getElementById('cal-month-label').textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+
+            const grid = document.getElementById('cal-grid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+            const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+            const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
+            const todayStr = formatDateStr(today);
+
+            // prev month padding
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const d = daysInPrevMonth - i;
+                const ds = formatDateStr(new Date(viewYear, viewMonth-1, d));
+                grid.appendChild(makeDayCell(d, ds, true));
+            }
+
+            // current month
+            for (let d = 1; d <= daysInMonth; d++) {
+                const ds = formatDateStr(new Date(viewYear, viewMonth, d));
+                const cell = makeDayCell(d, ds, false);
+                if (ds === todayStr) cell.classList.add('today');
+                if (ds === selectedDateStr) cell.classList.add('selected');
+                grid.appendChild(cell);
+            }
+
+            // next month padding
+            const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+            let nextD = 1;
+            for (let i = firstDay + daysInMonth; i < totalCells; i++, nextD++) {
+                const ds = formatDateStr(new Date(viewYear, viewMonth+1, nextD));
+                grid.appendChild(makeDayCell(nextD, ds, true));
+            }
+
+            renderDayPanel();
+            renderSidebarUpcoming();
+        }
+
+        function makeDayCell(dayNum, dateStr, otherMonth) {
+            const cell = document.createElement('div');
+            cell.className = 'cal-day' + (otherMonth ? ' other-month' : '');
+            cell.onclick = () => selectDay(dateStr);
+
+            const numEl = document.createElement('div');
+            numEl.className = 'day-num';
+            numEl.textContent = dayNum;
+            cell.appendChild(numEl);
+
+            const dayEvs = eventsOnDate(dateStr);
+            if (dayEvs.length > 0) {
+                // Show up to 2 chips, then dot for extras
+                const shown = dayEvs.slice(0, 2);
+                shown.forEach(ev => {
+                    const chip = document.createElement('div');
+                    chip.className = 'event-chip';
+                    chip.style.background = ev.color + '33';
+                    chip.style.color = ev.color;
+                    chip.textContent = ev.title;
+                    cell.appendChild(chip);
+                });
+                if (dayEvs.length > 2) {
+                    const more = document.createElement('div');
+                    more.style.cssText = 'font-size:9px;color:#64748b;margin-top:2px;';
+                    more.textContent = `+${dayEvs.length - 2} more`;
+                    cell.appendChild(more);
+                }
+            }
+
+            return cell;
+        }
+
+        function selectDay(dateStr) {
+            selectedDateStr = dateStr;
+            const d = parseDateStr(dateStr);
+            selectedDate = d;
+            renderCalendar();
+        }
+
+        function renderDayPanel() {
+            const label = document.getElementById('selected-day-label');
+            const count = document.getElementById('selected-day-count');
+            const list = document.getElementById('day-events-list');
+
+            const d = parseDateStr(selectedDateStr);
+            label.textContent = d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' });
+
+            const dayEvs = eventsOnDate(selectedDateStr);
+            count.textContent = dayEvs.length === 0 ? 'No events' : `${dayEvs.length} event${dayEvs.length > 1 ? 's' : ''}`;
+
+            if (dayEvs.length === 0) {
+                list.innerHTML = `<div class="text-center py-10">
+                    <i class="fas fa-calendar-day text-3xl text-gray-700 mb-3"></i>
+                    <p class="text-sm text-gray-600">Nothing scheduled</p>
+                </div>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            dayEvs.forEach(ev => {
+                const item = document.createElement('div');
+                item.className = 'event-item cursor-pointer hover:bg-[#24313d] rounded-lg px-2 -mx-2 transition';
+                item.onclick = () => showEventDetail(ev.id);
+                item.innerHTML = `
+                    <div class="event-time-col">${formatTime(ev.time)}</div>
+                    <div class="event-color-bar" style="background:${ev.color}"></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="event-title-text truncate">${ev.title}</div>
+                        <div class="event-meta-text">${ev.group}${ev.location ? ' · ' + ev.location : ''}</div>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function renderSidebarUpcoming() {
+            const container = document.getElementById('sidebar-upcoming');
+            const upcoming = upcomingEvents(4);
+            if (upcoming.length === 0) {
+                container.innerHTML = '<p class="text-xs text-gray-600">No upcoming events</p>';
+                return;
+            }
+            container.innerHTML = '';
+            upcoming.forEach(ev => {
+                const d = parseDateStr(ev.date);
+                const dateLabel = d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+                const el = document.createElement('div');
+                el.className = 'flex items-center gap-2 cursor-pointer hover:bg-[#202b36] rounded-lg p-1.5 -mx-1.5 transition';
+                el.onclick = () => { switchGroup(ev.group, null); showTab('calendar'); selectDay(ev.date); };
+                el.innerHTML = `
+                    <div class="w-2 h-2 rounded-full flex-shrink-0" style="background:${ev.color}"></div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-semibold truncate">${ev.title}</p>
+                        <p class="text-[10px] text-gray-500">${dateLabel} · ${formatTime(ev.time)}</p>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function changeMonth(dir) {
+            viewMonth += dir;
+            if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+            if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+            renderCalendar();
+        }
+
+        function goToToday() {
+            viewYear = today.getFullYear();
+            viewMonth = today.getMonth();
+            selectDay(formatDateStr(today));
+        }
+
+        // ─── NEW EVENT MODAL ─────────────────────────────────────
+        function openNewEventModal(dateStr) {
+            const modal = document.getElementById('event-modal');
+            modal.classList.remove('hidden');
+
+            // Pre-fill date
+            const d = dateStr || selectedDateStr || formatDateStr(today);
+            document.getElementById('ev-date').value = d;
+            document.getElementById('ev-title').value = '';
+            document.getElementById('ev-time').value = '18:00';
+            document.getElementById('ev-location').value = '';
+            document.getElementById('ev-desc').value = '';
+
+            // Reset color
+            selectedColor = '#3b82f6';
+            document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+            document.querySelector('[data-color="#3b82f6"]').classList.add('selected');
+        }
+
+        function closeModal() {
+            document.getElementById('event-modal').classList.add('hidden');
+        }
+
+        function selectColor(el) {
+            document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+            el.classList.add('selected');
+            selectedColor = el.dataset.color;
+        }
+
+        function saveEvent() {
+            const title = document.getElementById('ev-title').value.trim();
+            if (!title) { document.getElementById('ev-title').focus(); return; }
+
+            const ev = {
+                id: uid(),
+                title,
+                date: document.getElementById('ev-date').value,
+                time: document.getElementById('ev-time').value,
+                group: document.getElementById('ev-group').value,
+                location: document.getElementById('ev-location').value.trim(),
+                desc: document.getElementById('ev-desc').value.trim(),
+                color: selectedColor,
+            };
+
+            events.push(ev);
+            closeModal();
+            renderCalendar();
+
+            // Navigate to the event's date
+            const evDate = parseDateStr(ev.date);
+            viewYear = evDate.getFullYear();
+            viewMonth = evDate.getMonth();
+            selectDay(ev.date);
+        }
+
+        // ─── EVENT DETAIL ─────────────────────────────────────────
+        function showEventDetail(id) {
+            const ev = events.find(e => e.id === id);
+            if (!ev) return;
+            viewingEventId = id;
+
+            document.getElementById('detail-title').textContent = ev.title;
+            document.getElementById('detail-color-dot').style.background = ev.color;
+            document.getElementById('detail-date').textContent = formatDisplayDate(ev.date);
+            document.getElementById('detail-time').textContent = formatTime(ev.time);
+            document.getElementById('detail-group').textContent = ev.group;
+
+            const locRow = document.getElementById('detail-location-row');
+            if (ev.location) {
+                locRow.classList.remove('hidden');
+                document.getElementById('detail-location').textContent = ev.location;
+            } else {
+                locRow.classList.add('hidden');
+            }
+
+            const descRow = document.getElementById('detail-desc-row');
+            if (ev.desc) {
+                descRow.classList.remove('hidden');
+                document.getElementById('detail-desc').textContent = ev.desc;
+            } else {
+                descRow.classList.add('hidden');
+            }
+
+            document.getElementById('detail-modal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+            viewingEventId = null;
+        }
+
+        function deleteEvent() {
+            if (!viewingEventId) return;
+            events = events.filter(e => e.id !== viewingEventId);
+            closeDetailModal();
+            renderCalendar();
+        }
+
+        // Close modals on backdrop click
+        document.getElementById('event-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+        document.getElementById('detail-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeDetailModal();
+        });
+
+        // ─── EXISTING FUNCTIONS ───────────────────────────────────
+        function goToMessage(msgId) {
+            showTab('chat');
+            const element = document.getElementById(msgId);
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            element.style.backgroundColor = "#2b5278";
+            setTimeout(() => { element.style.backgroundColor = "#182533"; }, 2000);
+        }
+
+        function switchGroup(name, el) {
+            document.getElementById('current-group-name').innerText = name;
+            document.querySelectorAll('.group-item').forEach(item => item.classList.remove('tg-active-item'));
+            if (el) el.classList.add('tg-active-item');
+        }
+
+        // ─── INIT ─────────────────────────────────────────────────
+        renderSidebarUpcoming();
+    </script>
+</body>
+</html>
