@@ -1,0 +1,23 @@
+"messages":[
+{"messageType":"text", "messageAuthor":"Ellie (Coordinator)", "messageContent":"Welcome to the new Academic Families portal! You can find all shared files in the paperclip tab above.", "messageTime":1774699200, "messageOrigin":"The Turing Family", "messageImportance":"High"},
+{"messageType":"poll", "messageAuthor":"Ellie (Coordinator)", "messageContent":"Which day works best for the SIG workshop?", "pollChoiceTitle1":"Tuesday", "pollChoiceTitle2":"Thursday", "pollChoiceNum1":9, "pollChoiceNum2":21, "messageTime":1774699790, "messageOrigin":"AI & Robotics SIG", "messageImportance":"Low"},
+{"messageType":"file", "messageAuthor":"Sam", "messageContent":"", "fileName":"Family_Mentoring_Guide.png", "messageTime":1774699800, "messageOrigin":"The Turing Family", "messageImportance":"Low"},
+{"messageType":"file", "messageAuthor":"CompSoc", "messageContent":"FamHack is on today!", "fileName":"famhack-logo.png", "messageTime":1774723430, "messageOrigin":"CompSoc General", "messageImportance":"High"},
+{"messageType":"text", "messageAuthor":"Dan", "messageContent":"I'd go with Thursday", "messageTime":1774723440, "messageOrigin":"AI & Robotics SIG", "messageImportance":"Low"},
+{"messageType":"text", "messageAuthor":"bee", "messageContent":"it's good to be here", "messageTime":1774723696, "messageOrigin":"The Turing Family", "messageImportance":"Low"}
+]
+
+"groups":[
+{"name":"CompSoc General", "tier":"main"},
+{"name":"AI & Robotics SIG", "tier":"sub", "parent":"CompSoc General"},
+{"name":"The Turing Family", "tier":"sub", "parent":"CompSoc General"},
+]
+
+"plannedEvents":[
+{"name":"FamHack", "time":1774692000},
+{"name":"CV Workshop", "time":1774965600}
+]
+
+"eventSuggestions":[
+{"name":"Bowling"}, {"name":"CV Review"}, {"name":"Karaoke"}, {"name":"Movie Night"}, {"name":"Board Games"}, {"name":"Group Study"}
+]
